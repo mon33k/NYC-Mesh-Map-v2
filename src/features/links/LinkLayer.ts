@@ -33,6 +33,9 @@ export function createLinkLayer( links: Link[], devices: Device[], nodes: Node[]
             continue
         }
             
+        if (link.status === 'Inactive' && !nodeFilters.inactive) {
+            continue
+        }
         const fromDevice = deviceByID.get(link.from_device.id)
 
         const toDevice = deviceByID.get(link.to_device.id)
@@ -51,7 +54,7 @@ export function createLinkLayer( links: Link[], devices: Device[], nodes: Node[]
             continue
         }
 
-        if (!isNodeVisible(fromNode, nodeFilters) && !isNodeVisible(toNode, nodeFilters)) {
+        if (!isNodeVisible(fromNode, nodeFilters) || !isNodeVisible(toNode, nodeFilters)) {
             continue
         }
 
@@ -67,8 +70,6 @@ export function createLinkLayer( links: Link[], devices: Device[], nodes: Node[]
 
         mapLinks.push({
             ...link,
-
-            // DeckGL coords are [long, lat]
             sourcePosition: [ fromDevice.longitude, fromDevice.latitude ],
             targetPosition: [ toDevice.longitude, toDevice.latitude],
         })

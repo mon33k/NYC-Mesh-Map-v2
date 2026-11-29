@@ -1,8 +1,8 @@
 import { PolygonLayer } from '@deck.gl/layers'
-import type { Node, NodeLegendFilters, Sector } from '../../types/models'
+import type { Link, Node, NodeLegendFilters, Sector } from '../../types/models'
 import { isNodeVisible } from '../nodes/NodeLayer'
 import type { SectorFilters } from './sectorSlice'
-import { getSectorColor, shouldShowSector } from './SectorStyles'
+import { shouldShowSector } from './SectorStyles'
 
 type Position = [number, number] // [long, lat] bc deckgl
 
@@ -20,8 +20,8 @@ function radiansToDegrees(radians: number) {
 function movePoint(
     startLongitude: number,
     startLatitude: number,
-    direction: number, // compass direction in degrees
-    distanceInMeters: number, // how far is new point in meters
+    direction: number, 
+    distanceInMeters: number, 
 ): Position {
     const earthRadius = 6371000 // earth radius in meters
     const distance = distanceInMeters / earthRadius // convert meter distance 
@@ -53,17 +53,18 @@ function movePoint(
 }
 
 // similar to the old Google Maps getPath function of center to points around the outside to center
-function getSectorPolygon(sector: Sector) {
-    const center: Position = [
-        sector.longitude,
-        sector.latitude,
-    ]
+function getSectorPolygon(sector: Sector, inner: number = 0, outer: number = 1) {
+    const points: Position[] = []
+    // const center: Position = [
+    //     sector.longitude,
+    //     sector.latitude,
+    // ]
 
-    const points: Position[] = [center]
+    // const points: Position[] = [center]
 
     const startAngle = sector.azimuth - sector.width / 2 // find angle at left edge sector
     const endAngle = sector.azimuth + sector.width / 2 // find angle at right edge sector
-    const radiusInMeters = sector.radius * 1000 // radius converted from km to m
+    const radiusInMeters = sector.radius * 1000 * outer // radius converted from km to m
 
     for (
         let angle = startAngle;
@@ -73,31 +74,58 @@ function getSectorPolygon(sector: Sector) {
         const point = movePoint(
             sector.longitude,
             sector.latitude,
-            angle, // use current angle along sector arc
-            radiusInMeters, //keep outer edge pts at sector radius
+            angle,
+            radiusInMeters,
         )
-
-        points.push(point) // add all this outer edge points to polygon
+        points.push(point)
+    }
+    // points.push(center)
+    for (let angle = endAngle; angle >= startAngle; angle -= 3) {
+        points.push(movePoint(sector.longitude, sector.latitude, angle, sector.radius * 1000 * inner))
     }
 
-    points.push(center) // add center again to close wedge shape
-
-    return points // send to deck gl
+    return points
 }
 
-function getSectorType(sector: Sector): keyof SectorFilters {
-    if (sector.width >= 360 ) {
-        return 'omni'
-    } else if (sector.width >= 80) {
-        return 'wide'
-    } else {
-        return 'narrow'
+
+function passesBandFilter(sector: Sector, linkById: Map<string, Link>, sectorFilters: SectorFilters) {
+    if (sector.width >= 360) {
+        return sectorFilters.omni
     }
+
+    let is5Ghz = false
+    let is60Ghz = false
+
+    const sectorLinks = [...(sector.links_from ?? []), ...(sector.links_to ?? [])]
+
+    for (const sectorLink of sectorLinks) {
+        const link = linkById.get(sectorLink.id)
+
+        if (link === undefined) {
+            continue
+        }
+        if (link.type === '60 GHz') {
+            is60Ghz = true
+        }
+        if (link.type?.startsWith('5 GHz')) {
+            is5Ghz = true
+        }
+    }
+
+    if (!is5Ghz && !is60Ghz && sector.width > 90) {
+        is5Ghz = true
+    }
+    if (!is5Ghz && !is60Ghz) {
+        return sectorFilters.narrow || sectorFilters.wide
+    }
+
+    return (is5Ghz && sectorFilters.narrow) || (is60Ghz && sectorFilters.wide)
 }
 
 // creates deckgl layer to draw all visible sectors either all or one by selectedNodeId
-export function createSectorLayer( sectors: Sector[], selectedNodeId: string | null, nodes: Node[], nodeFilters: NodeLegendFilters, sectorFilters: SectorFilters) {
+export function createSectorLayer(sectors: Sector[], selectedNodeId: string | null, nodes: Node[], nodeFilters: NodeLegendFilters, sectorFilters: SectorFilters, links: Link[]) {
     const nodeByID = new Map(nodes.map((node) => [node.id, node]))
+    const linkById = new Map(links.map((link) => [link.id, link]))
     
     const visibleSectors = sectors.filter((sector) => {
         if (!shouldShowSector(sector, selectedNodeId)) return false
@@ -110,24 +138,40 @@ export function createSectorLayer( sectors: Sector[], selectedNodeId: string | n
         }
         if (!isNodeVisible(node, nodeFilters)) return false
         
-        if(!sectorFilters[getSectorType(sector)]) return false
+        if(!passesBandFilter(sector, linkById, sectorFilters)) return false
         
         return true
     })
+    
 
-    return new PolygonLayer<Sector>({
+    // return new PolygonLayer<Sector>({
+    //     id: 'sectors',
+    //     data: visibleSectors,
+
+    //     getPolygon: getSectorPolygon,
+    //     getFillColor: getSectorColor,
+
+    //     getLineColor: [37, 99, 235, 120],
+    //     getLineWidth: 1,
+    //     lineWidthUnits: 'pixels',
+
+    //     filled: true,
+    //     stroked: true,
+    //     pickable: false,
+    // })
+    const alphas = [65, 62, 59, 56, 53, 50, 47, 44, 41, 38, 35, 32, 29, 26, 23, 20, 17, 14, 11, 8]
+    const bands = visibleSectors.flatMap((sector) => alphas.map((alpha, i) => ({ sector, i, alpha })))
+
+    return new PolygonLayer({
         id: 'sectors',
-        data: visibleSectors,
+        data: bands,
 
-        getPolygon: getSectorPolygon,
-        getFillColor: getSectorColor,
-
-        getLineColor: [37, 99, 235, 120],
-        getLineWidth: 1,
-        lineWidthUnits: 'pixels',
+        getPolygon: (band) => getSectorPolygon(band.sector, band.i / alphas.length, (band.i + 1) / alphas.length),
+        getFillColor: (band) => [37, 99, 235, band.alpha],
 
         filled: true,
-        stroked: true,
+        stroked: false,
         pickable: false,
     })
+
 }
