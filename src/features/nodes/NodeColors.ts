@@ -1,28 +1,28 @@
 type NodeColor = [number, number, number, number]
 
 const colorsByKey: Record<string, NodeColor> = {
-    default: [170, 170, 170, 255], //Gray
-    standard: [255, 45, 85, 255], //Red 
-    active: [255, 45, 85, 255], //pink red
-    remote: [255, 45, 85, 255], //orange
-    kiosk: [255, 45, 85, 255], //pink red
-    'nn-assigned': [255, 166, 201, 255], //light pink
-    dead: [170, 170, 170, 255], //gray
-    hub: [90, 200, 250, 255], // 
-    omni: [90, 200, 250, 255], //light blue
-    supernode: [0, 122, 255, 255], //purple
-    sector: [0, 122, 255, 255], //blue
-    backbone: [0, 122, 255, 255], //blue
-    linknyc: [1, 162, 235, 255], //cyan blue
-    pop: [246, 190, 0, 255], //yellow
-    ap: [0, 255, 0, 255], //dark blue
-    sn: [0, 0, 0, 255], //black
-    'non-hub': [255, 45, 85, 255], //pink red
-    potential: [119, 119, 119, 255], //dark gray
-    'potential-hub': [119, 119, 119, 255], //dark gray
-    'potential-supernode': [119, 119, 119, 255], //dark gray
-    vpn: [204, 153, 255, 255], // purple
-    fiber: [246, 190, 0, 255], // darker yellow
+    default: [170, 170, 170, 255], //#aaaaaa
+    standard: [255, 45, 85, 255], //#ff2d55
+    active: [255, 45, 85, 255], //#ff2d55
+    remote: [255, 45, 85, 255], //#ff2d55
+    kiosk: [255, 45, 85, 255], //#ff2d55
+    'nn-assigned': [255, 166, 201, 255], //#ffa6c9
+    dead: [170, 170, 170, 255], //#aaaaaa
+    hub: [90, 200, 250, 255], //#5ac8fa
+    omni: [90, 200, 250, 255], //#5ac8fa
+    supernode: [0, 122, 255, 255], //#007aff
+    sector: [0, 122, 255, 255], //#007aff
+    backbone: [0, 122, 255, 255], //#007aff
+    linknyc: [1, 162, 235, 255], //#01a2eb
+    pop: [246, 190, 0, 255], //#f6be00
+    ap: [0, 255, 0, 255], //#00ff00
+    sn: [0, 0, 0, 255], //#000000
+    'non-hub': [255, 45, 85, 255], //#ff2d55
+    potential: [119, 119, 119, 255], //#777777
+    'potential-hub': [119, 119, 119, 255], //#777777
+    'potential-supernode': [119, 119, 119, 255], //#777777
+    vpn: [204, 153, 255, 255], //#cc99ff
+    fiber: [246, 190, 0, 255], //#f6be00
 }
 
 export function getNodeIconKey(type = '', status = ''): string {
