@@ -145,6 +145,8 @@ app.get('/api/sectors', async (req, res) => {
                 azimuth: s.azimuth,
                 width: s.width,
                 node: { id: s.node.id, network_number: s.node.network_number },
+                links_from: s.links_from,
+                links_to: s.links_to
             }))
 
         res.json(sectors)

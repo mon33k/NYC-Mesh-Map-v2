@@ -25,7 +25,7 @@ export default function App() {
             <Header />
             <main className="flex-1 overflow-hidden flex flex-col">
                 <Routes>
-                    <Route path="/" element={<Home />} />
+                    <Route path="/*" element={<Home />} />
                 </Routes>
             </main>
         </div>

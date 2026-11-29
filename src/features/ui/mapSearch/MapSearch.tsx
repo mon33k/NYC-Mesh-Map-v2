@@ -18,10 +18,8 @@ export default function MapSearch() {
     const [showResults, setShowResults] = useState(false)
 
     const searchResults = useMemo<SearchResult[]>(() => {
-        // Remove whitespaces and make the search case insensitive
         const searchValue = searchText.trim().toLowerCase()
 
-        // No results until the user has entered something
         if (!searchValue) {
             return []
         }
@@ -31,18 +29,16 @@ export default function MapSearch() {
                 const networkNumber = String(node.network_number)
                 const nodeName = node.name?.toLowerCase() ?? ''
 
-                // Match either the node number or the node name.
                 return (
                     networkNumber.includes(searchValue) ||
                     nodeName.includes(searchValue)
                 )
-            }).slice(0, 8) // limit dropdown results
+            }).slice(0, 8) 
             .map((node) => ({
                 id: node.id,
                 title: `Node ${node.network_number}`,
                 subtitle: `${node.type} · ${node.status}`,
 
-                // selects the node and close then reset the search UI
                 select: () => {
                     dispatch(setSelectedNode(node))
                     setSearchText('')
@@ -59,7 +55,6 @@ export default function MapSearch() {
             }))
     }, [dispatch, nodes, searchText])
 
-    // bool for dropdown visibility
     const isDropdownOpen = showResults && searchText.trim().length > 0
 
     return (

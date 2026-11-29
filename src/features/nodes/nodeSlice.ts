@@ -25,7 +25,7 @@ const initialState: NodeState = {
   legendFilters: {
     types: [],
     active: true,
-    inactive: true,
+    inactive: false, 
   },
 };
 

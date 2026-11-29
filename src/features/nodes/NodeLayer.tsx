@@ -4,8 +4,8 @@ import { getNodeColor, getNodeSize } from './NodeColors'
 
 type NodeLayerProps = {
     nodes: Node[]
-    selectedNodeId: string | null
-    onNodeClick: (node: Node) => void
+    selectedNodeIds: string[]
+    onNodeClick: (node: Node, addToSelection: boolean) => void
 }
 
 
@@ -35,7 +35,19 @@ export function isNodeVisible(node: Node, filters: NodeLegendFilters) {
     return false
 }
 
-export function createNodeLayer({ nodes, onNodeClick, selectedNodeId }: NodeLayerProps) {
+let shiftKeyPressed = false
+
+window.addEventListener('keydown', (e) => {
+    if (e.key === 'Shift') shiftKeyPressed = true
+})
+
+window.addEventListener('keyup', (e) => {
+    if (e.key === 'Shift') shiftKeyPressed = false
+})
+
+export function createNodeLayer({ nodes, onNodeClick, selectedNodeIds }: NodeLayerProps) {
+    const dimOthers = selectedNodeIds.length >= 2
+
     return new ScatterplotLayer<Node>({
         id: 'nodes',
         data: nodes.filter(
@@ -47,32 +59,38 @@ export function createNodeLayer({ nodes, onNodeClick, selectedNodeId }: NodeLaye
         getPosition: (node) => [node.longitude, node.latitude],
         getRadius: (node) => getNodeSize(node.type),
         radiusUnits: 'pixels',
-        getFillColor: (node) => getNodeColor(node.type, node.status),
+        getFillColor: (node) => {
+            const color = getNodeColor(node.type, node.status)
+
+            if (dimOthers && !selectedNodeIds.includes(node.id)) {
+                return [color[0], color[1], color[2], 40]
+            }
+            return color;
+        },
         // getLineColor: [255, 255, 255, 255],
         // getLineWidth: 1,
         stroked: true,
 
-        getLineColor: (node) => {
-            if (node.id === selectedNodeId) {
-                return [255, 255, 255, 255]
-            }
-            return [0, 0, 0, 0]
-        },
+        getLineColor:  [255, 255, 255, 255],
+          
 
-        getLineWidth: (node) => {
-            if (node.id === selectedNodeId) {
-                return 3
-            }
-            return 0
-        },
-
+        getLineWidth: (node) => getNodeSize(node.type) * 0.4,
         lineWidthUnits: 'pixels',
-        onClick: ( info ) => {
+        updateTriggers: {
+            getFillColor: [selectedNodeIds.join(',')],
+            getLineColor: [selectedNodeIds?.join(',')],
+            getLineWidth: [selectedNodeIds?.join(',')],
+        },
+        onClick: ( info) => {
             const clickedNode = info.object
+            if (!clickedNode) return
 
-            if (clickedNode) {
-                onNodeClick(clickedNode)
-            }
+            console.log("shiftkey pressed: ", clickedNode)
+
+            // if (clickedNode) {
+            //     onNodeClick(clickedNode, (event.srcEvent as MouseEvent).shiftKey)
+            // }
+            onNodeClick(clickedNode, shiftKeyPressed)
         },
     })
 }

@@ -26,7 +26,7 @@ const NodePopup = ({ map, node }: Props) => {
             .setText(`NN ${node.network_number}`)
             .addTo(map)
 
-            popup.getElement().style.zIndex = '50'
+            popup.getElement().style.zIndex = '25'
         return () => {
             popup.remove()
         }
