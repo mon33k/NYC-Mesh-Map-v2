@@ -1,0 +1,52 @@
+when:
+  - event: push
+    branch: main
+  - event: manual
+
+steps:
+  - name: build
+    image: alpine:3.22
+    environment:
+      OXIDIZED_SSH_KEY:
+        from_secret: oxidized_ssh_key
+      KUBECONFIG_B64:
+        from_secret: kubeconfig_b64
+    commands:
+      - |
+        set -euo pipefail
+        apk add --no-cache helm openssh-keygen kubectl
+        umask 077
+        test -n "$OXIDIZED_SSH_KEY"
+        key_file=$(mktemp /tmp/oxidized-key.XXXXXX)
+        trap 'rm -f "$key_file" "$key_file.pub"' EXIT
+        printf '%s\n' "$OXIDIZED_SSH_KEY" > "$key_file"
+        ssh-keygen -y -P '' -f "$key_file" > "$key_file.pub"
+        echo "Collection public key for device enrollment:"
+        cat "$key_file.pub"
+        ssh-keygen -lf "$key_file.pub"
+        mkdir -p /tmp/kube
+        printf '%s' "$KUBECONFIG_B64" | base64 -d > /tmp/kube/config
+        chmod 0600 /tmp/kube/config
+        export KUBECONFIG=/tmp/kube/config
+        helm lint . --set-file sshPrivateKey="$key_file",sshPublicKey="$key_file.pub"
+        deploy_status=0
+        helm upgrade --install oxidized . \
+          --set-file sshPrivateKey="$key_file",sshPublicKey="$key_file.pub" \
+          --namespace oxidized --wait --timeout 5m --atomic || deploy_status=$?
+        if [ "$deploy_status" -eq 0 ]; then
+          kubectl -n oxidized rollout status deployment/oxidized --timeout=5m || deploy_status=$?
+        fi
+        kubectl --request-timeout=15s -n oxidized get pods \
+          -l app.kubernetes.io/instance=oxidized -o wide || true
+        if [ "$deploy_status" -ne 0 ]; then
+          kubectl --request-timeout=15s -n oxidized describe pods \
+            -l app.kubernetes.io/instance=oxidized || true
+        fi
+        for pod in $(kubectl --request-timeout=15s -n oxidized get pods \
+          -l app.kubernetes.io/instance=oxidized -o name); do
+          kubectl --request-timeout=15s -n oxidized logs "$pod" \
+            -c oxidized --tail=100 --timestamps || true
+          kubectl --request-timeout=15s -n oxidized logs "$pod" \
+            -c oxidized --previous --tail=100 --timestamps 2>/dev/null || true
+        done
+        exit "$deploy_status"
